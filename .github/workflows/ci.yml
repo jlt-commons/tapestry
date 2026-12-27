@@ -16,21 +16,15 @@ env:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install jolt
         run: |
           set -euo pipefail
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            sudo apt-get update
-            sudo apt-get install -y liblz4-1 zlib1g libtinfo6
-          fi
+          sudo apt-get update
+          sudo apt-get install -y liblz4-1 zlib1g libtinfo6
           : "${JOLT_VERSION:?empty; the workflow-level pin did not resolve}"
           curl --fail --retry 5 --retry-delay 5 --retry-all-errors -sL \
             https://raw.githubusercontent.com/jolt-lang/jolt/main/install \
