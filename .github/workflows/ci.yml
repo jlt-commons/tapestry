@@ -1,31 +1,42 @@
-name: CI
+name: ci
 
 on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      jolt-version:
+        description: "jolt version to install (blank = v0.8.37; 'nightly' for main)"
+        required: false
+        default: ""
+
+env:
+  JOLT_VERSION: ${{ inputs.jolt-version || 'v0.8.37' }}
 
 jobs:
-  test-macos:
-    runs-on: macos-latest
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - name: Install jolt
-        run: brew install jolt-lang/jolt/jolt
-      - name: Run tests
-        run: jolt -M:test
-
-  test-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install jolt
         run: |
-          curl -sSL -o jolt.tar.gz \
-            https://github.com/jolt-lang/jolt/releases/download/v0.8.18/jolt-v0.8.18-x86_64-linux.tar.gz
-          mkdir -p "$HOME/.local/bin" /tmp/jolt-extract
-          tar -xzf jolt.tar.gz -C /tmp/jolt-extract
-          find /tmp/jolt-extract -name jolt -type f -exec install -m 755 {} "$HOME/.local/bin/jolt" \;
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update
+            sudo apt-get install -y liblz4-1 zlib1g libtinfo6
+          fi
+          : "${JOLT_VERSION:?empty; the workflow-level pin did not resolve}"
+          curl --fail --retry 5 --retry-delay 5 --retry-all-errors -sL \
+            https://raw.githubusercontent.com/jolt-lang/jolt/main/install \
+            | bash -s -- --version "$JOLT_VERSION"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Run tests
+      - name: Version
+        run: jolt --version
+      - name: Tests
         run: jolt -M:test
